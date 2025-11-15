@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>狗狗計算機</title>
+  <style>
+    :root{--bg:#f6f8fb;--card:#fff;--accent:#6c63ff;--muted:#6b7280}
+    body{font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans TC', 'Helvetica Neue', Arial; background:var(--bg); margin:0; padding:24px; color:#0f1724}
+    .container{max-width:720px;margin:24px auto}
+    header{display:flex;align-items:center;gap:16px}
+    h1{margin:0;font-size:28px}
+    .card{background:var(--card);border-radius:12px;box-shadow:0 6px 18px rgba(17,24,39,0.06);padding:20px;margin-top:16px}
+    label{display:block;margin-bottom:8px;font-weight:600}
+    .row{display:flex;gap:12px;align-items:center}
+    input[type=date]{padding:10px;border-radius:8px;border:1px solid #e6e9ef;background:#fff}
+    button{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;border:0;font-weight:600;cursor:pointer}
+    button:active{transform:translateY(1px)}
+    .output{margin-top:16px;padding:14px;border-radius:10px;background:#fbfdff;border:1px solid #eef2ff}
+    .big{font-size:20px;font-weight:700}
+    .muted{color:var(--muted);font-size:13px}
+    .select{padding:8px;border-radius:8px;border:1px solid #e6e9ef;background:#fff}
+    footer{margin-top:16px;color:var(--muted);font-size:13px}
+    .small{font-size:13px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+        <rect width="24" height="24" rx="8" fill="#6c63ff"/>
+        <path d="M8 12c0 1.657-1.343 3-3 3s-3-1.343-3-3 1.343-3 3-3 3 1.343 3 3zM20 12c0 1.657-1.343 3-3 3s-3-1.343-3-3 1.343-3 3-3 3 1.343 3 3zM12 7c0 1.657-1.343 3-3 3s-3-1.343-3-3 1.343-3 3-3 3 1.343 3 3z" fill="white" opacity="0.95"/>
+      </svg>
+      <h1>狗狗計算機</h1>
+    </header>
+
+    <div class="card" role="main">
+      <div>
+        <label for="bday">1) 輸入狗的生日</label>
+        <input id="bday" type="date" aria-label="狗的生日" />
+      </div>
+
+      <div style="margin-top:12px">
+        <label for="method">人類年齡換算方式</label>
+        <select id="method" class="select" aria-label="換算方式">
+          <option value="methylation">非線性 (16 * ln(狗年) + 31) - DNA 甲基化研究常用</option>
+          <option value="traditional">傳統 1年=15、2年=9、之後每年=5（中型犬近似）</option>
+          <option value="7x">簡單 7 倍法 (1狗年 = 7人年)</option>
+        </select>
+        <div class="small" style="margin-top:6px">預設為非線性公式（研究提出的近似轉換）。</div>
+      </div>
+
+      <div style="margin-top:16px" class="row">
+        <button id="calcBtn">開始計算</button>
+        <button id="clearBtn" style="background:#e6e9ef;color:#0f1724">清除</button>
+      </div>
+
+      <div id="result" class="output" aria-live="polite" hidden>
+        <div><span class="muted">狗的年齡：</span></div>
+        <div id="dogAge" class="big">—</div>
+        <div style="margin-top:12px"><span class="muted">換算成人類年齡：</span></div>
+        <div id="humanAge" class="big">—</div>
+        <div style="margin-top:8px" class="small" id="note"></div>
+      </div>
+
+    </div>
+
+    <footer>
+      <div class="muted">說明：本工具提供多種常見換算方法。若要更精準（考量品種、體型、分子生物標記），需使用更複雜模型。</div>
+    </footer>
+  </div>
+
+  <script>
+    const bdayEl = document.getElementById('bday');
+    const btn = document.getElementById('calcBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const result = document.getElementById('result');
+    const dogAgeEl = document.getElementById('dogAge');
+    const humanAgeEl = document.getElementById('humanAge');
+    const methodEl = document.getElementById('method');
+    const noteEl = document.getElementById('note');
+
+    function calculateAgeParts(birthDate, now = new Date()){
+      if(!(birthDate instanceof Date)) return null;
+      if(birthDate > now) return null;
+      let y = now.getFullYear() - birthDate.getFullYear();
+      let m = now.getMonth() - birthDate.getMonth();
+      let d = now.getDate() - birthDate.getDate();
+      if(d < 0){
+        m -= 1;
+        // get days in previous month
+        const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+        d += prevMonth.getDate();
+      }
+      if(m < 0){
+        y -= 1;
+        m += 12;
+      }
+      return {years: y, months: m, days: d};
+    }
+
+    function dogYearsDecimal(ageParts){
+      // convert years + months + days to decimal years
+      return ageParts.years + (ageParts.months / 12) + (ageParts.days / 365.2425);
+    }
+
+    function toHumanAge(dogYearsDecimal, method){
+      if(dogYearsDecimal <= 0) return 0;
+      if(method === '7x'){
+        return dogYearsDecimal * 7;
+      }
+      if(method === 'traditional'){
+        // traditional: 1st year = 15, 2nd year = 9, each after = 5 (approx for medium dogs)
+        if(dogYearsDecimal <= 1) return dogYearsDecimal * 15;
+        if(dogYearsDecimal <= 2) return 15 + (dogYearsDecimal - 1) * 9;
+        return 15 + 9 + (dogYearsDecimal - 2) * 5;
+      }
+      // methylation / non-linear: human = 16 * ln(dogYears) + 31
+      // ensure we handle very small ages (puppies): for <0.1 years use linear scaling
+      if(method === 'methylation'){
+        const y = Math.max(dogYearsDecimal, 0.01);
+        const human = 16 * Math.log(y) + 31;
+        // for puppy ages this can be less stable; clamp minimum to 0
+        return Math.max(human, 0);
+      }
+      return dogYearsDecimal * 7;
+    }
+
+    function formatDogAge(parts){
+      const y = parts.years;
+      const m = parts.months;
+      const d = parts.days;
+      let str = '';
+      if(y > 0) str += `${y} 年`;
+      if(m > 0) str += ` ${m} 個月`;
+      if(d > 0 && y === 0) str += ` ${d} 天`;
+      if(str.trim() === '') str = '0 天';
+      return str.trim();
+    }
+
+    btn.addEventListener('click', ()=>{
+      const val = bdayEl.value;
+      if(!val){
+        alert('請選擇狗的生日');
+        return;
+      }
+      const birth = new Date(val + 'T00:00:00');
+      const now = new Date();
+      const parts = calculateAgeParts(birth, now);
+      if(!parts){
+        alert('生日不可為未來日期');
+        return;
+      }
+      const dogDec = dogYearsDecimal(parts);
+      const method = methodEl.value;
+      const human = toHumanAge(dogDec, method);
+      dogAgeEl.textContent = formatDogAge(parts) + ` （約 ${dogDec.toFixed(3)} 狗年）`;
+      humanAgeEl.textContent = human.toFixed(2) + ' 人年（估算）';
+      result.hidden = false;
+      // note
+      if(method === 'methylation'){
+        noteEl.textContent = '使用非線性估算：human ≈ 16 × ln(dogYears) + 31。這是研究常用的近似公式。';
+      } else if(method === 'traditional'){
+        noteEl.textContent = '使用傳統分段法：第1年=15，第2年=9，之後每年=5（中型犬近似）。';
+      } else {
+        noteEl.textContent = '使用簡單 7 倍法：1 狗年 = 7 人年。';
+      }
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      bdayEl.value = '';
+      result.hidden = true;
+      dogAgeEl.textContent = '—';
+      humanAgeEl.textContent = '—';
+      noteEl.textContent = '';
+    });
+
+    // accessibility: allow Enter to trigger calculation when focus on date
+    bdayEl.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') btn.click(); });
+  </script>
+</body>
+</html>
